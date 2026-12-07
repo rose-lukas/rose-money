@@ -6,13 +6,14 @@ import { getTodayToronto } from "@/lib/vehicle/db/clock";
 import { getSelectedVehicle } from "@/lib/vehicle/db/queries";
 import { formatVehicleName } from "@/lib/vehicle/format";
 import { issueReturnHref, safeIssueId } from "@/lib/vehicle/issues";
+import { initialServiceKeys } from "@/lib/vehicle/multi-service";
 
 export default async function NewMaintenancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ service?: string; issue?: string }>;
+  searchParams: Promise<{ service?: string; services?: string; issue?: string }>;
 }) {
-  const [{ service, issue }, vehicle] = await Promise.all([searchParams, getSelectedVehicle()]);
+  const [{ service, services, issue }, vehicle] = await Promise.all([searchParams, getSelectedVehicle()]);
   if (!vehicle) return <EmptyVehicleState />;
 
   // "＋ Log the repair" from an issue's resolve page: save and cancel return there
@@ -41,7 +42,7 @@ export default async function NewMaintenancePage({
         vehicleId={vehicle.id}
         currentKm={vehicle.currentOdometerKm}
         today={getTodayToronto()}
-        initialServiceKey={service}
+        initialServiceKeys={initialServiceKeys(service, services)}
         returnHref={returnHref}
       />
     </div>

@@ -48,10 +48,18 @@ Type readings as `61350` or `61,350`. Whole kilometres only; `61,35` is rejected
 ## Logging maintenance
 
 1. Tap **＋ Log**.
-2. Under **What was done**, pick a service. They're grouped as Oil change, Brakes, Fluids, Inspection, Repair, Other.
+2. Under **What was done**, tap the service(s). They're grouped as Oil change, Brakes, Fluids, Inspection, Repair, Other. Tap a chip again to deselect it. You must pick at least one (up to 8).
 3. Check **Odometer** (prefilled with the current value) and **Date** (prefilled with today).
 4. Optional: **Cost (CAD)**, **Who did it** (DIY or Shop, plus vendor for a shop), **Notes**.
 5. Save.
+
+### Logging several services at once
+
+Did brake pads and rotors in the same visit? Select both chips (a counter shows how many are selected) and save once. You get **one entry per service** (so each service's "last done", intervals and History stay accurate), all sharing the same date, odometer, DIY/shop, vendor and notes. The confirmation reads like "Saved 2 entries · Brake pads, Brake rotors at 61,350 km".
+
+When more than one service is selected, **Cost** becomes **Total cost**: enter the total for the whole visit **once**. It is stored on the first selected service's entry only (the others show no cost), so Expenses never double-count it. Editing an entry later is always one service at a time. To change the cost split, edit the entries individually.
+
+A link such as `/vehicle/log/new?service=brake_pads` (or `?services=brake_pads,brake_rotors`) opens the form with those services already selected.
 
 Open an entry from **More → Maintenance log** to edit or delete it. Deleting an entry also removes its cost from Expenses. Parts and issues that pointed at it simply lose the link; they are not deleted.
 

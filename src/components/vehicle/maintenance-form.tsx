@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { createMaintenance, updateMaintenance } from "@/app/(rose)/vehicle/log/actions";
 import { serviceChipGroups } from "@/lib/vehicle/catalog";
 import { formatKm } from "@/lib/vehicle/format";
+import { MAX_SERVICES_PER_ENTRY } from "@/lib/vehicle/multi-service";
 import { evaluateEntryOdometer } from "@/lib/vehicle/odometer";
 import type { FieldErrors, MaintenanceEntry } from "@/lib/vehicle/types";
 import { NOTES_MAX, TEXT_MAX, parseKm } from "@/lib/vehicle/validation";
@@ -31,8 +32,8 @@ interface MaintenanceFormProps {
   today: string;
   /** Present when editing. */
   entry?: MaintenanceEntry;
-  /** Service key to preselect on a new entry (`?service=`). */
-  initialServiceKey?: string;
+  /** Service keys to preselect on a new entry (`?service=` / `?services=`, already whitelisted). */
+  initialServiceKeys?: readonly string[];
   /** Where Cancel goes and where a successful save returns to. */
   returnHref: string;
 }
@@ -44,12 +45,17 @@ const chipBase =
   "peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground " +
   "peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 hover:bg-muted peer-checked:hover:bg-primary/90";
 
+/** Button chips (multi-select): same look as the radio chips, driven by aria-pressed. */
+const toggleChip =
+  "w-full min-w-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 " +
+  "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90";
+
 export function MaintenanceForm({
   vehicleId,
   currentKm,
   today,
   entry,
-  initialServiceKey,
+  initialServiceKeys,
   returnHref,
 }: MaintenanceFormProps) {
   const router = useRouter();
@@ -58,7 +64,18 @@ export function MaintenanceForm({
   const fixRef = useRef<HTMLButtonElement>(null);
   const isEdit = Boolean(entry);
 
-  const [serviceKey, setServiceKey] = useState(entry?.serviceKey ?? initialServiceKey ?? "");
+  // Edit mode is one service (one row). A new entry may select several (one row each).
+  const [serviceKeys, setServiceKeys] = useState<string[]>(
+    entry ? [entry.serviceKey] : [...(initialServiceKeys ?? [])]
+  );
+  const multiple = !isEdit && serviceKeys.length > 1;
+
+  function toggleService(key: string) {
+    setServiceKeys((prev) => {
+      if (prev.includes(key)) return prev.filter((k) => k !== key);
+      return prev.length >= MAX_SERVICES_PER_ENTRY ? prev : [...prev, key];
+    });
+  }
   const [odometer, setOdometer] = useState(String(entry?.odometerKm ?? currentKm));
   const [performedOn, setPerformedOn] = useState(entry?.performedOn ?? today);
   const [who, setWho] = useState<"diy" | "shop">(entry && !entry.isDiy ? "shop" : "diy");
@@ -99,7 +116,9 @@ export function MaintenanceForm({
 
       if ("success" in result) {
         setConfirmKm(null);
-        router.push(`${returnHref}?saved=${result.entryId}`);
+        // Ids come from the server action (uuids); the list page re-validates them.
+        const saved = result.entryIds.join(",");
+        router.push(`${returnHref}?saved=${saved}`);
         return; // keep the button disabled while navigating
       }
       if ("needsConfirm" in result) {
@@ -142,7 +161,10 @@ export function MaintenanceForm({
         aria-describedby={errors.service_key ? "service-error" : undefined}
         className="min-w-0 space-y-3"
       >
-        <legend className="text-sm font-medium">What was done</legend>
+        <legend className="text-sm font-medium">
+          What was done
+          {!isEdit && <span className="font-normal text-muted-foreground"> (pick one or more)</span>}
+        </legend>
         {groups.map((group) => (
           <div key={group.type} role="group" aria-labelledby={`type-${group.type}`}>
             <p id={`type-${group.type}`} className="mb-1.5 text-xs font-medium text-muted-foreground">
@@ -150,7 +172,22 @@ export function MaintenanceForm({
             </p>
             <div className="grid grid-cols-2 gap-2">
               {group.services.map((service) => {
-                const checked = serviceKey === service.key;
+                const checked = serviceKeys.includes(service.key);
+                if (!isEdit) {
+                  // New entry: toggle chips (multi-select).
+                  return (
+                    <button
+                      key={service.key}
+                      type="button"
+                      aria-pressed={checked}
+                      onClick={() => toggleService(service.key)}
+                      className={cn(chipBase, toggleChip)}
+                    >
+                      {checked && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                      <span className="min-w-0 break-words">{service.label}</span>
+                    </button>
+                  );
+                }
                 return (
                   <label key={service.key} className="relative block min-w-0">
                     <input
@@ -158,7 +195,7 @@ export function MaintenanceForm({
                       name="service_key"
                       value={service.key}
                       checked={checked}
-                      onChange={() => setServiceKey(service.key)}
+                      onChange={() => setServiceKeys([service.key])}
                       className="peer sr-only"
                     />
                     <span className={chipBase}>
@@ -171,6 +208,17 @@ export function MaintenanceForm({
             </div>
           </div>
         ))}
+        {/* One service_key per selected chip; the server writes one row each. */}
+        {!isEdit && serviceKeys.map((key) => <input key={key} type="hidden" name="service_key" value={key} />)}
+        {!isEdit && (
+          <p aria-live="polite" className="text-xs text-muted-foreground">
+            {serviceKeys.length === 0
+              ? "Select at least one."
+              : `${serviceKeys.length} selected${
+                  serviceKeys.length >= MAX_SERVICES_PER_ENTRY ? " (maximum)" : ""
+                }`}
+          </p>
+        )}
         {errors.service_key && (
           <p id="service-error" className="text-sm text-destructive">
             {errors.service_key}
@@ -239,7 +287,13 @@ export function MaintenanceForm({
       </FormField>
 
       {/* 4. Cost */}
-      <FormField id="cost" label="Cost (CAD)" optional error={errors.cost}>
+      <FormField
+        id="cost"
+        label={multiple ? "Total cost (CAD)" : "Cost (CAD)"}
+        optional
+        hint={multiple ? "Enter the total cost once for the whole visit" : undefined}
+        error={errors.cost}
+      >
         {(d) => (
           <div className="relative">
             <span
@@ -329,7 +383,13 @@ export function MaintenanceForm({
           Cancel
         </Link>
         <Button type="submit" size="touch" className="flex-1 sm:flex-none" disabled={loading}>
-          {loading ? "Saving…" : isEdit ? "Save changes" : "Save entry"}
+          {loading
+            ? "Saving…"
+            : isEdit
+              ? "Save changes"
+              : multiple
+                ? `Save ${serviceKeys.length} entries`
+                : "Save entry"}
         </Button>
       </div>
 

@@ -19,6 +19,7 @@ import {
   listMaintenance,
 } from "@/lib/vehicle/db/queries";
 import { formatCalendarDate, formatKm } from "@/lib/vehicle/format";
+import { describeSavedEntries, parseSavedIds } from "@/lib/vehicle/multi-service";
 
 type SearchParams = Promise<{ type?: string; saved?: string; deleted?: string }>;
 
@@ -28,10 +29,14 @@ export default async function MaintenanceLogPage({ searchParams }: { searchParam
   if (!vehicle) return <EmptyVehicleState />;
 
   const serviceType = isMaintenanceType(params.type) ? params.type : undefined;
-  const [allEntries, savedEntry] = await Promise.all([
+  const [allEntries, savedEntries] = await Promise.all([
     listMaintenance(vehicle.id),
-    params.saved ? getMaintenanceById(params.saved) : Promise.resolve(null),
+    Promise.all(parseSavedIds(params.saved).map((id) => getMaintenanceById(id))),
   ]);
+  // Only entries of the selected vehicle are described, in the order saved.
+  const savedMessage = describeSavedEntries(
+    savedEntries.filter((e): e is NonNullable<typeof e> => e !== null && e.vehicleId === vehicle.id)
+  );
   const hasAnyEntries = allEntries.length > 0;
   const entries = serviceType
     ? allEntries.filter((entry) => entry.serviceType === serviceType)
@@ -62,11 +67,7 @@ export default async function MaintenanceLogPage({ searchParams }: { searchParam
         <VehicleChip vehicles={vehicles} selectedId={vehicle.id} />
       </header>
 
-      {savedEntry && (
-        <SavedNotice>
-          Saved · {serviceLabel(savedEntry.serviceKey)} at {formatKm(savedEntry.odometerKm)}
-        </SavedNotice>
-      )}
+      {savedMessage && <SavedNotice>{savedMessage}</SavedNotice>}
       {params.deleted === "1" && <SavedNotice>Entry deleted.</SavedNotice>}
 
       {hasAnyEntries && (

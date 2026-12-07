@@ -7,6 +7,7 @@ import { vehicleWriteError } from "@/lib/vehicle/archive";
 import { guardVehicleWritable } from "@/lib/vehicle/db/guards";
 import { getTodayToronto } from "@/lib/vehicle/db/clock";
 import { getMaintenanceById, getVehicleById } from "@/lib/vehicle/db/queries";
+import { validateNewMaintenanceEntries } from "@/lib/vehicle/multi-service";
 import { evaluateEntryOdometer } from "@/lib/vehicle/odometer";
 import type { ActionResult } from "@/lib/vehicle/types";
 import { validateMaintenanceEntry, type MaintenanceDetails } from "@/lib/vehicle/validation";
@@ -67,53 +68,77 @@ function toColumns(v: MaintenanceDetails) {
 const SAVE_FAILED = "Couldn't save the entry. Check your connection and try again.";
 
 /**
- * FR-5: log a Maintenance Entry.
- * Fields: vehicle_id, service_key, performed_on, odometer, cost, who ("diy" |
- * "shop"), vendor, notes, confirm_regression ("1" after the user accepted a
- * lower reading). The type is derived from service_key by the catalog. The
- * vehicle's current odometer is raised by the DB trigger, never here (AD-4).
+ * FR-5: log a Maintenance Entry for one or several services in one visit.
+ * Fields: vehicle_id, service_key (repeated: one per selected service), performed_on,
+ * odometer, cost (the visit's total, stored on the first row only), who ("diy"
+ * | "shop"), vendor, notes, confirm_regression ("1" after the user accepted a
+ * lower reading). Each type is derived from its service_key by the catalog. One
+ * row per service is written in a single insert (atomic). The vehicle's current
+ * odometer is raised by the DB trigger, never here (AD-4). `entryId` is the
+ * first row (the one carrying the cost); `entryIds` lists all, in form order.
  */
 export async function createMaintenance(
   formData: FormData
-): Promise<ActionResult<{ entryId: string; currentKm: number }>> {
+): Promise<ActionResult<{ entryId: string; entryIds: string[]; currentKm: number }>> {
   const accountId = await getUserAccountId();
 
   const vehicleId = text(formData, "vehicle_id");
   if (!UUID_RE.test(vehicleId)) return { error: "Vehicle not found." };
 
-  const parsed = parseEntry(formData);
-  if (!parsed.ok) return parsed.result;
-  const v = parsed.value;
+  const parsed = validateNewMaintenanceEntries(
+    {
+      serviceKeys: formData.getAll("service_key").filter((k): k is string => typeof k === "string"),
+      performedOn: text(formData, "performed_on"),
+      odometer: text(formData, "odometer"),
+      cost: text(formData, "cost"),
+      who: text(formData, "who"),
+      vendor: text(formData, "vendor"),
+      notes: text(formData, "notes"),
+    },
+    { today: getTodayToronto() }
+  );
+  if (!parsed.ok) {
+    return { error: "Fix the highlighted fields.", fieldErrors: parsed.errors };
+  }
+  const rows = parsed.value;
+  const first = rows[0];
+  const confirmed = text(formData, "confirm_regression") === "1";
 
   const vehicle = await getVehicleById(vehicleId);
   if (!vehicle || vehicle.archivedAt) return { error: "Vehicle not found, or it is archived." };
 
+  // Odometer / back-date evaluation runs once: every row shares the reading and date.
   const decision = evaluateEntryOdometer(
     vehicle.currentOdometerKm,
-    v.odometerKm,
-    v.performedOn,
+    first.odometerKm,
+    first.performedOn,
     getTodayToronto()
   );
-  if (decision.kind === "regression" && !parsed.confirmed) {
+  if (decision.kind === "regression" && !confirmed) {
     return { needsConfirm: "odometer_regression", currentKm: vehicle.currentOdometerKm };
   }
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("vehicle_maintenance")
-    .insert({ account_id: accountId, vehicle_id: vehicleId, ...toColumns(v) })
-    .select("id")
-    .single();
-  if (error || !data) {
+    .insert(rows.map((v) => ({ account_id: accountId, vehicle_id: vehicleId, ...toColumns(v) })))
+    .select("id, service_key");
+  if (error || !data || data.length !== rows.length) {
     console.error("createMaintenance failed:", error?.message);
     return { error: SAVE_FAILED };
   }
 
+  // Keep form order (the first id is the row that carries the cost).
+  const idByKey = new Map(data.map((row) => [row.service_key as string, row.id as string]));
+  const entryIds = rows.map((v) => idByKey.get(v.serviceKey)).filter((id): id is string => !!id);
+  if (entryIds.length !== rows.length) return { error: SAVE_FAILED };
+
   revalidateVehicle();
   return {
     success: true,
-    entryId: data.id,
-    currentKm: Math.max(vehicle.currentOdometerKm, v.odometerKm),
+    entryId: entryIds[0],
+    entryIds,
+    currentKm: Math.max(vehicle.currentOdometerKm, first.odometerKm),
   };
 }
 
@@ -125,7 +150,7 @@ export async function createMaintenance(
  */
 export async function updateMaintenance(
   formData: FormData
-): Promise<ActionResult<{ entryId: string; currentKm: number }>> {
+): Promise<ActionResult<{ entryId: string; entryIds: string[]; currentKm: number }>> {
   const accountId = await getUserAccountId();
 
   const entryId = text(formData, "entry_id");
@@ -173,6 +198,7 @@ export async function updateMaintenance(
   return {
     success: true,
     entryId,
+    entryIds: [entryId],
     currentKm: Math.max(vehicle.currentOdometerKm, v.odometerKm),
   };
 }

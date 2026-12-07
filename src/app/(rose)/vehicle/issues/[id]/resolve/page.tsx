@@ -9,7 +9,8 @@ import {
   getVehicleById,
   listFixOptions,
 } from "@/lib/vehicle/db/queries";
-import { fixChoiceValue, safeIssueId } from "@/lib/vehicle/issues";
+import { fixChoiceValue } from "@/lib/vehicle/issues";
+import { parseSavedIds } from "@/lib/vehicle/multi-service";
 
 export default async function ResolveIssuePage({
   params,
@@ -24,9 +25,10 @@ export default async function ResolveIssuePage({
   const vehicle = await getVehicleById(issue.vehicleId);
   if (!vehicle || vehicle.archivedAt) notFound();
 
-  // "＋ Log the repair" returns here with ?saved=<entry id>; preselect it when it
-  // really is an entry of this issue's vehicle.
-  const savedId = safeIssueId(saved); // same uuid check
+  // "＋ Log the repair" returns here with ?saved=<entry id>[,<id>…]; preselect the
+  // first (the row that carries the cost) when it really is an entry of this
+  // issue's vehicle.
+  const savedId = parseSavedIds(saved)[0] ?? null; // uuid-checked
   const justLogged = savedId ? await getMaintenanceById(savedId) : null;
   const preselected = justLogged && justLogged.vehicleId === issue.vehicleId ? justLogged : null;
 

@@ -35,7 +35,7 @@ All tables have `id UUID PK`, `account_id`, `created_at`, `updated_at`, RLS on, 
 | Table (migration) | Purpose and notable rules |
 | --- | --- |
 | `vehicles` (006) | make, model, year (1900–2100), plate (≤20), vin (≤17), `initial_odometer_km`, `current_odometer_km`, `archived_at`. `UNIQUE (id, account_id)` is the target of every child's composite FK. |
-| `vehicle_maintenance` (007) | `service_type` (CHECK: `oil_change, brakes, fluids, repair, inspection, other`), `service_key` (free text 1–100, validated in the app against `catalog.ts`), `performed_on`, `odometer_km` (required), `cost_cad` (NULL or 0 = no cost), `vendor`, `is_diy`, `notes`. CHECK: a DIY entry has no vendor. |
+| `vehicle_maintenance` (007) | `service_type` (CHECK: `oil_change, brakes, fluids, repair, inspection, other`), `service_key` (free text 1–100, validated in the app against `catalog.ts`; **one row per service per visit**), `performed_on`, `odometer_km` (required), `cost_cad` (NULL or 0 = no cost; for a multi-service visit the total sits on the first row only), `vendor`, `is_diy`, `notes`. CHECK: a DIY entry has no vendor. |
 | `vehicle_tire_sets` (008) | `season` (`summer, winter, all_season`), brand, model, size (free text), `purchased_on`, `archived_at`. No cost column. |
 | `vehicle_tire_installations` (008) | One stretch of a set on the car: `installed_on/_odometer_km`, `removed_on/_odometer_km`. Open while `removed_on IS NULL`. Partial unique index `uq_vehicle_tire_installations_one_open` allows **one open installation per vehicle**. CHECKs: removal date and km are both set or both null; removal ≥ install. |
 | `vehicle_tire_readings` (008) | Tread depth `depth_mm NUMERIC(3,1)`, 0–30, per set. |
@@ -127,6 +127,8 @@ The app maps the named exceptions to friendly text (`tireRpcErrorMessage()` in `
 ## The ledger rule
 
 A cost is stored **once, on its source row** (`vehicle_maintenance.cost_cad`, `vehicle_parts.cost_cad`, or a standalone `vehicle_expenses` row). The app never writes expense copies. `vehicle_expense_ledger` reads the three sources and `vehicle_spend_totals()` aggregates them, so editing or deleting a source changes the totals automatically and nothing is double-counted. The dashboard's year-to-date card and the Expenses page call the same function. Never sum money in TypeScript.
+
+**Several services in one visit:** `vehicle_maintenance` stays **one row per `service_key`** (intervals, "last done", History and the ledger all key on it). Logging N services at once inserts N rows in a single `INSERT` (atomic) that share `performed_on`, `odometer_km`, vendor/`is_diy` and notes; each row's `service_type` is derived from its own key via the catalog. The visit's single total cost is stored on the **first** selected row only; the other rows have `cost_cad = NULL`, so the ledger (cost > 0) counts it exactly once. The odometer / back-date check (`evaluateEntryOdometer`) runs once per save. Editing is per row (one service). Logic: `src/lib/vehicle/multi-service.ts` (`validateNewMaintenanceEntries`, max 8 services per visit). No schema change.
 
 ## Tenancy and RLS
 
