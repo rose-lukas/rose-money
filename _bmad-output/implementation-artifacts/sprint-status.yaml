@@ -1,0 +1,59 @@
+# generated: 2026-12-04
+# last_updated: 2026-12-04
+# project: finance (Rose Vehicle Phase 1)
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: _bmad-output/implementation-artifacts
+# epics source: _bmad-output/planning-artifacts/epics-vehicle.md (ignore epics-and-stories.md: finished budget project)
+
+# STATUS: Epic backlog -> in-progress -> done | Story backlog -> ready-for-dev -> in-progress -> review -> done | Retro optional <-> done
+
+generated: 2026-12-04
+last_updated: 2026-12-07
+project: finance (Rose Vehicle Phase 1)
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+
+development_status:
+  epic-1: in-progress
+  1-1-vehicle-app-shell-launcher-tile-and-test-tooling: review
+  1-2-add-a-vehicle: review
+  1-3-edit-archive-and-select-vehicles: review
+  1-4-update-the-odometer: review
+  1-5-dashboard-overview: review
+  epic-1-retrospective: optional
+  epic-2: in-progress
+  2-1-log-a-maintenance-entry-fast-path: review
+  2-2-edit-and-delete-maintenance-entries-odometer-regression-guard: review
+  2-3-maintenance-list-and-filter: review
+  2-4-dashboard-last-maintenance-per-service-type: review
+  epic-2-retrospective: optional
+  epic-3: in-progress
+  3-1-manage-tire-sets: review
+  3-2-install-remove-and-swap-tire-sets: review
+  3-3-accumulated-km-and-tire-cards: review
+  3-4-tread-readings: review
+  3-5-record-a-tire-rotation: review
+  3-6-rotation-list-and-km-since-last-rotation: review
+  epic-3-retrospective: optional
+  epic-4: in-progress
+  4-1-seed-default-service-intervals: review
+  4-2-compute-and-show-maintenance-status: review
+  4-3-edit-service-intervals: review
+  epic-4-retrospective: optional
+  epic-5: in-progress
+  5-1-add-and-edit-parts: review
+  5-2-replace-a-part-and-view-the-chain: review
+  5-3-parts-list-and-filters: review
+  5-4-expense-ledger-and-standalone-expenses: review
+  5-5-spending-totals: review
+  epic-5-retrospective: optional
+  epic-6: in-progress
+  6-1-report-and-manage-issues: review
+  6-2-dtc-codes: review
+  6-3-link-an-issue-to-its-fix: review
+  6-4-unified-history-timeline: review
+  6-5-search-and-filter-history: review
+  6-6-phase-1-hardening-docs-and-acceptance: review
+  epic-6-retrospective: optional

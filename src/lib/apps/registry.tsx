@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { CarFront } from "lucide-react";
 
 export interface RoseApp {
   id: string;
@@ -69,5 +70,13 @@ export const ROSE_APPS: RoseApp[] = [
     description: "What's in the chest freezer",
     icon: FreezerIcon,
     color: "from-sky-400 to-cyan-600",
+  },
+  {
+    id: "vehicle",
+    name: "Vehicle",
+    href: "/vehicle",
+    description: "Maintenance, tires & costs",
+    icon: CarFront,
+    color: "from-amber-400 to-orange-600",
   },
 ];

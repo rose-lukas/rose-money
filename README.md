@@ -56,3 +56,12 @@ A mobile-first platform of household apps. The first app, **Money**, is a monthl
 Deployed on Vercel. Push to `main` triggers automatic builds.
 
 After deploying, set your Vercel URL as the **Site URL** and **Redirect URL** in Supabase → Authentication → URL Configuration.
+
+## Vehicle app
+
+**Vehicle** (`/vehicle`) tracks the household car(s): odometer, maintenance log, tire sets and rotations, service-interval status (no reminders), parts, expenses and totals, issues with trouble codes, and a searchable history. Money is CAD, distance is km, dates are Toronto dates.
+
+- Migrations `006`–`011` in `supabase/migrations/` must be run, in order, in the Supabase SQL Editor (Postgres 15+).
+- Tests cover the pure core in `src/lib/vehicle`: `npm test` (needs `/opt/homebrew/bin` on `PATH` on macOS Homebrew setups).
+- Docs: [User guide](docs/vehicle-user-guide.md) · [Data model](docs/vehicle-data-model.md) · [Project context for AI agents](project-context.md).
+- There is no backup or export in the app yet (Phase 2); back up your Supabase data yourself.
