@@ -7,7 +7,7 @@ import { vehicleWriteError } from "@/lib/vehicle/archive";
 import { guardVehicleWritable } from "@/lib/vehicle/db/guards";
 import { getTodayToronto } from "@/lib/vehicle/db/clock";
 import { getMaintenanceById, getVehicleById } from "@/lib/vehicle/db/queries";
-import { evaluateOdometer } from "@/lib/vehicle/odometer";
+import { evaluateEntryOdometer } from "@/lib/vehicle/odometer";
 import type { ActionResult } from "@/lib/vehicle/types";
 import { validateMaintenanceEntry, type MaintenanceDetails } from "@/lib/vehicle/validation";
 
@@ -88,7 +88,12 @@ export async function createMaintenance(
   const vehicle = await getVehicleById(vehicleId);
   if (!vehicle || vehicle.archivedAt) return { error: "Vehicle not found, or it is archived." };
 
-  const decision = evaluateOdometer(vehicle.currentOdometerKm, v.odometerKm);
+  const decision = evaluateEntryOdometer(
+    vehicle.currentOdometerKm,
+    v.odometerKm,
+    v.performedOn,
+    getTodayToronto()
+  );
   if (decision.kind === "regression" && !parsed.confirmed) {
     return { needsConfirm: "odometer_regression", currentKm: vehicle.currentOdometerKm };
   }
@@ -139,7 +144,12 @@ export async function updateMaintenance(
   if (blocked || !vehicle) return blocked ?? { error: "Vehicle not found." };
 
   if (v.odometerKm !== existing.odometerKm) {
-    const decision = evaluateOdometer(vehicle.currentOdometerKm, v.odometerKm);
+    const decision = evaluateEntryOdometer(
+    vehicle.currentOdometerKm,
+    v.odometerKm,
+    v.performedOn,
+    getTodayToronto()
+  );
     if (decision.kind === "regression" && !parsed.confirmed) {
       return { needsConfirm: "odometer_regression", currentKm: vehicle.currentOdometerKm };
     }

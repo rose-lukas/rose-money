@@ -15,7 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createPart, replacePart, updatePart } from "@/app/(rose)/vehicle/parts/actions";
 import { formatCalendarDate, formatKm } from "@/lib/vehicle/format";
-import { evaluateOdometer } from "@/lib/vehicle/odometer";
+import { evaluateEntryOdometer, evaluateOdometer } from "@/lib/vehicle/odometer";
 import { PART_CATEGORIES, partCategoryLabel, partLabel } from "@/lib/vehicle/parts";
 import type { FieldErrors, Part } from "@/lib/vehicle/types";
 import { NOTES_MAX, TEXT_MAX, parseKm } from "@/lib/vehicle/validation";
@@ -62,6 +62,7 @@ export function PartForm({
   const [odometer, setOdometer] = useState(
     mode === "edit" ? String(part?.installedOdometerKm ?? "") : String(currentKm)
   );
+  const [installedOn, setInstalledOn] = useState(part?.installedOn ?? today);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -75,9 +76,20 @@ export function PartForm({
 
   const parsedOdometer = parseKm(odometer);
   const odometerKm = parsedOdometer.ok ? parsedOdometer.value : null;
-  const regression =
-    odometerKm !== null && evaluateOdometer(currentKm, odometerKm).kind === "regression";
-  const odometerHint = regression ? `Lower than the current ${formatKm(currentKm)}` : null;
+  // The replace RPC enforces the stricter rule (no back-dating); new/edit are date-aware.
+  const decision =
+    odometerKm === null
+      ? null
+      : mode === "replace"
+        ? evaluateOdometer(currentKm, odometerKm)
+        : evaluateEntryOdometer(currentKm, odometerKm, installedOn, today);
+  const regression = decision?.kind === "regression";
+  const backdated = decision?.kind === "backdated";
+  const odometerHint = regression
+    ? `Lower than the current ${formatKm(currentKm)}`
+    : backdated
+      ? `Back-dated entry. Your current odometer (${formatKm(currentKm)}) won't change.`
+      : null;
 
   async function submit(confirmRegression: boolean) {
     if (loading || !formRef.current) return;
@@ -225,14 +237,20 @@ export function PartForm({
         )}
       </FormField>
 
-      <FormField id="installed_on" label="Install date" error={errors.installed_on}>
+      <FormField
+        id="installed_on"
+        label="Install date"
+        hint={mode === "replace" ? undefined : "Logging past work? Pick the date it was done."}
+        error={errors.installed_on}
+      >
         {(d) => (
           <Input
             id="installed_on"
             {...fieldProps("installed_on")}
             aria-describedby={d}
             type="date"
-            defaultValue={source?.installedOn ?? today}
+            value={installedOn}
+            onChange={(e) => setInstalledOn(e.target.value)}
             max={today}
             required
           />
@@ -262,7 +280,14 @@ export function PartForm({
               autoComplete="off"
             />
             {odometerHint && (
-              <p id="odometer-delta" className="text-sm text-amber-700 dark:text-amber-300">
+              <p
+                id="odometer-delta"
+                className={
+                  regression
+                    ? "text-sm text-amber-700 dark:text-amber-300"
+                    : "text-sm text-muted-foreground"
+                }
+              >
                 {odometerHint}
               </p>
             )}

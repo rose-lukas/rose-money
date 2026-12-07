@@ -12,7 +12,7 @@ import {
   getTireSetById,
   getVehicleById,
 } from "@/lib/vehicle/db/queries";
-import { evaluateOdometer } from "@/lib/vehicle/odometer";
+import { evaluateEntryOdometer, evaluateOdometer } from "@/lib/vehicle/odometer";
 import {
   checkAgainstOpenInstallation,
   checkInstallOverlap,
@@ -402,7 +402,12 @@ export async function createRotation(
     tireSetId = (await getActiveSet(vehicle.id))?.set.id ?? null;
   }
 
-  const decision = evaluateOdometer(vehicle.currentOdometerKm, v.odometerKm);
+  const decision = evaluateEntryOdometer(
+    vehicle.currentOdometerKm,
+    v.odometerKm,
+    v.rotatedOn,
+    getTodayToronto()
+  );
   if (decision.kind === "regression" && text(formData, "confirm_regression") !== "1") {
     return { needsConfirm: "odometer_regression", currentKm: vehicle.currentOdometerKm };
   }

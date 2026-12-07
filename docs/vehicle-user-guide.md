@@ -38,7 +38,9 @@ The dashboard's odometer card is the vehicle's current reading.
 
 - **Set it directly:** tap the card → **Update odometer** → enter the new reading.
 - **It also rises by itself.** Any record you save with a higher reading (maintenance, rotation, tire install/remove, part, issue) lifts the odometer to match. Deleting a record never lowers it.
-- **Lower reading than the current odometer?** You get a warning ("Odometer lower than current?"). Saving anyway keeps the record but does **not** lower the vehicle's odometer. Only **Update odometer** on the dashboard can lower it (it asks "Lower the odometer?" first).
+- **Logging past work (back-dated entries)?** Pick the real date and enter the reading from that day. If the date is **before today**, a reading lower than the current odometer is normal: it saves with no prompt, shows "Back-dated entry. Your current odometer (X km) won't change.", and never lowers the vehicle's odometer. This applies to maintenance, rotations, parts and issues.
+- **Lower reading dated today?** An entry dated today claims to be current, so a lower reading looks like a typo: you get "Odometer lower than current?" with **Save as past entry** or **Fix value**. Saving anyway keeps the record but does **not** lower the vehicle's odometer. Only **Update odometer** on the dashboard can lower it (it asks "Lower the odometer?" first).
+- Tire install/remove and **Replace part** keep their stricter rules (the reading can't go below the one on the set or part being replaced) and still ask before saving a lower reading.
 - If the odometer changed on another device while you were editing, the update stops and shows the new value so you can review it.
 
 Type readings as `61350` or `61,350`. Whole kilometres only; `61,35` is rejected rather than guessed.
@@ -161,7 +163,7 @@ History does not show cost (see Expenses), tread readings or standalone expenses
 2. Tap **＋ Log** → **What was done: Oil & filter**.
 3. Odometer is prefilled; change it to 61,350. Enter cost `78.40`, who did it: DIY, notes "5W-30, OEM filter". Save.
 4. The dashboard now reads 61,350 km, oil is last done today at 61,350 km and its status is OK. The entry is at the top of History.
-5. *Typo check:* if you had typed 16,350, you'd get "Odometer lower than current?" and could cancel and fix it.
+5. *Typo check:* if you had typed 16,350 with today's date, you'd get "Odometer lower than current?" and could cancel and fix it. (With a past date, it would save as a back-dated entry instead.)
 
 ### UJ-2 — Swap to winter tires
 
@@ -183,7 +185,7 @@ History does not show cost (see Expenses), tread readings or standalone expenses
 - Update the odometer now and then; status is only as current as the odometer.
 - Edit an old entry's notes freely; the odometer warning only appears when you change the reading itself.
 - Use DIY for your own work: a DIY entry has no vendor.
-- A back-dated entry (a job from last spring) is fine: use the real date and the reading from that day. If that reading is lower than now you'll be asked to confirm. The vehicle odometer stays put.
+- A back-dated entry (a job from last spring) is fine: use the real date and the reading from that day. If that reading is lower than now, it simply saves: no prompt, and the vehicle odometer stays put. The date field says "Logging past work? Pick the date it was done."
 - Set the interval to "months only" for things that age rather than wear (wipers, battery).
 
 ## Limits to know about

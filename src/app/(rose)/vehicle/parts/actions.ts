@@ -10,7 +10,7 @@ import {
   getPartById,
   getVehicleById,
 } from "@/lib/vehicle/db/queries";
-import { evaluateOdometer } from "@/lib/vehicle/odometer";
+import { evaluateEntryOdometer, evaluateOdometer } from "@/lib/vehicle/odometer";
 import { checkPartInstallBounds, partRpcErrorMessage } from "@/lib/vehicle/parts";
 import type { ActionResult, FieldErrors, Vehicle } from "@/lib/vehicle/types";
 import { validatePart, type PartDetails } from "@/lib/vehicle/validation";
@@ -88,7 +88,12 @@ export async function createPart(
   if (linkError) return { error: INVALID, fieldErrors: linkError };
 
   if (v.installedOdometerKm !== null) {
-    const decision = evaluateOdometer(vehicle.currentOdometerKm, v.installedOdometerKm);
+    const decision = evaluateEntryOdometer(
+      vehicle.currentOdometerKm,
+      v.installedOdometerKm,
+      v.installedOn,
+      getTodayToronto()
+    );
     if (decision.kind === "regression" && text(formData, "confirm_regression") !== "1") {
       return { needsConfirm: "odometer_regression", currentKm: vehicle.currentOdometerKm };
     }
@@ -166,7 +171,12 @@ export async function updatePart(
   if (blocked || !vehicle) return blocked ?? { error: "Vehicle not found." };
 
   if (v.installedOdometerKm !== null && v.installedOdometerKm !== existing.installedOdometerKm) {
-    const decision = evaluateOdometer(vehicle.currentOdometerKm, v.installedOdometerKm);
+    const decision = evaluateEntryOdometer(
+      vehicle.currentOdometerKm,
+      v.installedOdometerKm,
+      v.installedOn,
+      getTodayToronto()
+    );
     if (decision.kind === "regression" && text(formData, "confirm_regression") !== "1") {
       return { needsConfirm: "odometer_regression", currentKm: vehicle.currentOdometerKm };
     }

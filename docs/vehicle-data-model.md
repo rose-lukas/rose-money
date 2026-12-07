@@ -117,7 +117,11 @@ The app maps the named exceptions to friendly text (`tireRpcErrorMessage()` in `
    - `trg_<table>_<col>_upd` — `AFTER UPDATE OF <col> … WHEN (NEW.<col> IS DISTINCT FROM OLD.<col>)`
    The column name goes in `TG_ARGV[0]`, so editing notes or cost never re-raises the odometer.
 4. **Reading columns wired up (7 columns, 14 triggers):** `vehicle_maintenance.odometer_km`, `vehicle_tire_installations.installed_odometer_km` and `.removed_odometer_km`, `vehicle_tire_rotations.odometer_km`, `vehicle_parts.installed_odometer_km` and `.replaced_odometer_km`, `vehicle_issues.odometer_km`.
-5. **Regression confirmation is not in the database.** A reading below the current odometer is accepted by Postgres. The server action calls `evaluateOdometer()` and returns `needsConfirm: "odometer_regression"` first; after confirmation it saves the record and the trigger leaves the vehicle odometer alone.
+5. **Regression confirmation is not in the database.** A reading below the current odometer is accepted by Postgres. Maintenance, rotation, part (create/update) and issue (create/update) actions call `evaluateEntryOdometer(currentKm, proposedKm, performedOn, today)` (`src/lib/vehicle/odometer.ts`, `today` = Toronto). It returns `ok | raises | regression | backdated`:
+   - `backdated` = lower **and** the entry date is before today. Saved with no prompt; the trigger leaves the vehicle odometer alone. This is how past history is logged.
+   - `regression` = lower and the entry date is today or later (it claims to be current). The action returns `needsConfirm: "odometer_regression"` first; after confirmation it saves and the trigger still leaves the odometer alone.
+   - Update actions only evaluate when the reading itself changed. The forms use the same function for the hint (neutral for `backdated`, amber for `regression`).
+   - The tire install/remove and part replace flows keep the strict `evaluateOdometer()` (their RPCs also enforce `TIRE_ODO_LOWER` / `PART_ODO_LOWER`).
 6. **The one way down:** the dashboard's `setOdometer` action writes `vehicles.current_odometer_km` directly, after a confirm, guarded by `expected_km` so a stale screen cannot overwrite a newer value.
 
 ## The ledger rule

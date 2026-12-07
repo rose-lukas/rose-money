@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { createMaintenance, updateMaintenance } from "@/app/(rose)/vehicle/log/actions";
 import { serviceChipGroups } from "@/lib/vehicle/catalog";
 import { formatKm } from "@/lib/vehicle/format";
-import { evaluateOdometer } from "@/lib/vehicle/odometer";
+import { evaluateEntryOdometer } from "@/lib/vehicle/odometer";
 import type { FieldErrors, MaintenanceEntry } from "@/lib/vehicle/types";
 import { NOTES_MAX, TEXT_MAX, parseKm } from "@/lib/vehicle/validation";
 import { FormField } from "./form-field";
@@ -60,6 +60,7 @@ export function MaintenanceForm({
 
   const [serviceKey, setServiceKey] = useState(entry?.serviceKey ?? initialServiceKey ?? "");
   const [odometer, setOdometer] = useState(String(entry?.odometerKm ?? currentKm));
+  const [performedOn, setPerformedOn] = useState(entry?.performedOn ?? today);
   const [who, setWho] = useState<"diy" | "shop">(entry && !entry.isDiy ? "shop" : "diy");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -74,13 +75,15 @@ export function MaintenanceForm({
 
   const parsedOdometer = parseKm(odometer);
   const odometerKm = parsedOdometer.ok ? parsedOdometer.value : null;
-  const decision = odometerKm === null ? null : evaluateOdometer(currentKm, odometerKm);
+  const decision = odometerKm === null ? null : evaluateEntryOdometer(currentKm, odometerKm, performedOn, today);
   const odometerHint =
     decision?.kind === "raises" && odometerKm !== null
       ? `+${formatKm(odometerKm - currentKm)} since the current reading`
       : decision?.kind === "regression"
         ? `Lower than the current ${formatKm(currentKm)}`
-        : null;
+        : decision?.kind === "backdated"
+          ? `Back-dated entry. Your current odometer (${formatKm(currentKm)}) won't change.`
+          : null;
 
   async function submit(confirmRegression: boolean) {
     if (loading || !formRef.current) return;
@@ -215,14 +218,20 @@ export function MaintenanceForm({
       </FormField>
 
       {/* 3. Date */}
-      <FormField id="performed_on" label="Date" error={errors.performed_on}>
+      <FormField
+        id="performed_on"
+        label="Date"
+        hint="Logging past work? Pick the date it was done."
+        error={errors.performed_on}
+      >
         {(d) => (
           <Input
             id="performed_on"
             {...fieldProps("performed_on")}
             aria-describedby={d}
             type="date"
-            defaultValue={entry?.performedOn ?? today}
+            value={performedOn}
+            onChange={(e) => setPerformedOn(e.target.value)}
             max={today}
             required
           />

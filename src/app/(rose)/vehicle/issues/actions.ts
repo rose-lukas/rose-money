@@ -14,7 +14,7 @@ import {
   getVehicleById,
 } from "@/lib/vehicle/db/queries";
 import { diffDtcs } from "@/lib/vehicle/issues";
-import { evaluateOdometer } from "@/lib/vehicle/odometer";
+import { evaluateEntryOdometer } from "@/lib/vehicle/odometer";
 import type { ActionResult, FieldErrors, IssueDtc, Vehicle } from "@/lib/vehicle/types";
 import {
   parseDtcDrafts,
@@ -133,7 +133,12 @@ export async function createIssue(
   const v: IssueDetails = parsed.value;
 
   if (v.odometerKm !== null) {
-    const decision = evaluateOdometer(vehicle.currentOdometerKm, v.odometerKm);
+    const decision = evaluateEntryOdometer(
+      vehicle.currentOdometerKm,
+      v.odometerKm,
+      v.noticedOn,
+      getTodayToronto()
+    );
     if (decision.kind === "regression" && text(formData, "confirm_regression") !== "1") {
       return { needsConfirm: "odometer_regression", currentKm: vehicle.currentOdometerKm };
     }
@@ -214,7 +219,12 @@ export async function updateIssue(
   if (blocked || !vehicle) return blocked ?? { error: "Vehicle not found." };
 
   if (v.odometerKm !== null && v.odometerKm !== existing.odometerKm) {
-    const decision = evaluateOdometer(vehicle.currentOdometerKm, v.odometerKm);
+    const decision = evaluateEntryOdometer(
+      vehicle.currentOdometerKm,
+      v.odometerKm,
+      v.noticedOn,
+      getTodayToronto()
+    );
     if (decision.kind === "regression" && text(formData, "confirm_regression") !== "1") {
       return { needsConfirm: "odometer_regression", currentKm: vehicle.currentOdometerKm };
     }

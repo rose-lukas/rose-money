@@ -16,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createIssue, updateIssue } from "@/app/(rose)/vehicle/issues/actions";
 import { formatKm } from "@/lib/vehicle/format";
-import { evaluateOdometer } from "@/lib/vehicle/odometer";
+import { evaluateEntryOdometer } from "@/lib/vehicle/odometer";
 import type { FieldErrors, Issue, IssueDtc } from "@/lib/vehicle/types";
 import { NOTES_MAX, TEXT_MAX, addDtcCodes, parseKm } from "@/lib/vehicle/validation";
 import { chipClass, fieldClass } from "./chip-classes";
@@ -61,6 +61,7 @@ export function IssueForm({ vehicleId, currentKm, today, issue, cancelHref }: Is
   const [odometer, setOdometer] = useState(
     issue ? String(issue.odometerKm ?? "") : String(currentKm)
   );
+  const [noticedOn, setNoticedOn] = useState(issue?.noticedOn ?? today);
   const [dtcs, setDtcs] = useState<IssueDtc[]>(issue?.dtcs ?? []);
   const [dtcDraft, setDtcDraft] = useState("");
   const [dtcMessage, setDtcMessage] = useState<string | null>(null);
@@ -77,9 +78,15 @@ export function IssueForm({ vehicleId, currentKm, today, issue, cancelHref }: Is
 
   const parsedOdometer = parseKm(odometer);
   const odometerKm = parsedOdometer.ok ? parsedOdometer.value : null;
-  const regression =
-    odometerKm !== null && evaluateOdometer(currentKm, odometerKm).kind === "regression";
-  const odometerHint = regression ? `Lower than the current ${formatKm(currentKm)}` : null;
+  const decision =
+    odometerKm === null ? null : evaluateEntryOdometer(currentKm, odometerKm, noticedOn, today);
+  const regression = decision?.kind === "regression";
+  const backdated = decision?.kind === "backdated";
+  const odometerHint = regression
+    ? `Lower than the current ${formatKm(currentKm)}`
+    : backdated
+      ? `Back-dated entry. Your current odometer (${formatKm(currentKm)}) won't change.`
+      : null;
 
   async function submit(confirmRegression: boolean) {
     if (loading || !formRef.current) return;
@@ -177,14 +184,20 @@ export function IssueForm({ vehicleId, currentKm, today, issue, cancelHref }: Is
         )}
       </FormField>
 
-      <FormField id="noticed_on" label="Date noticed" error={errors.noticed_on}>
+      <FormField
+        id="noticed_on"
+        label="Date noticed"
+        hint="Noticed it a while ago? Pick the date you first saw it."
+        error={errors.noticed_on}
+      >
         {(d) => (
           <Input
             id="noticed_on"
             {...fieldProps("noticed_on")}
             aria-describedby={d}
             type="date"
-            defaultValue={issue?.noticedOn ?? today}
+            value={noticedOn}
+            onChange={(e) => setNoticedOn(e.target.value)}
             max={today}
             required
           />
@@ -212,7 +225,14 @@ export function IssueForm({ vehicleId, currentKm, today, issue, cancelHref }: Is
               autoComplete="off"
             />
             {odometerHint && (
-              <p id="odometer-delta" className="text-sm text-amber-700 dark:text-amber-300">
+              <p
+                id="odometer-delta"
+                className={
+                  regression
+                    ? "text-sm text-amber-700 dark:text-amber-300"
+                    : "text-sm text-muted-foreground"
+                }
+              >
                 {odometerHint}
               </p>
             )}

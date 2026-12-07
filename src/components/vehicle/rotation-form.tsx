@@ -16,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createRotation } from "@/app/(rose)/vehicle/tires/actions";
 import { formatKm } from "@/lib/vehicle/format";
-import { evaluateOdometer } from "@/lib/vehicle/odometer";
+import { evaluateEntryOdometer } from "@/lib/vehicle/odometer";
 import { ROTATION_PATTERNS, ROTATION_PATTERN_LABELS, tireSetLabel } from "@/lib/vehicle/tires";
 import type { FieldErrors, RotationPattern, TireSet } from "@/lib/vehicle/types";
 import { NOTES_MAX, TEXT_MAX, parseKm } from "@/lib/vehicle/validation";
@@ -51,6 +51,7 @@ export function RotationForm({
 
   const [pattern, setPattern] = useState<RotationPattern | "">("");
   const [odometer, setOdometer] = useState(String(currentKm));
+  const [rotatedOn, setRotatedOn] = useState(today);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -63,13 +64,15 @@ export function RotationForm({
 
   const parsedOdometer = parseKm(odometer);
   const odometerKm = parsedOdometer.ok ? parsedOdometer.value : null;
-  const decision = odometerKm === null ? null : evaluateOdometer(currentKm, odometerKm);
+  const decision = odometerKm === null ? null : evaluateEntryOdometer(currentKm, odometerKm, rotatedOn, today);
   const odometerHint =
     decision?.kind === "raises" && odometerKm !== null
       ? `+${formatKm(odometerKm - currentKm)} since the current reading`
       : decision?.kind === "regression"
         ? `Lower than the current ${formatKm(currentKm)}`
-        : null;
+        : decision?.kind === "backdated"
+          ? `Back-dated entry. Your current odometer (${formatKm(currentKm)}) won't change.`
+          : null;
 
   async function submit(confirmRegression: boolean) {
     if (loading || !formRef.current) return;
@@ -146,14 +149,20 @@ export function RotationForm({
         </FormField>
       )}
 
-      <FormField id="rotated_on" label="Date" error={errors.rotated_on}>
+      <FormField
+        id="rotated_on"
+        label="Date"
+        hint="Logging past work? Pick the date it was done."
+        error={errors.rotated_on}
+      >
         {(d) => (
           <Input
             id="rotated_on"
             {...fieldProps("rotated_on")}
             aria-describedby={d}
             type="date"
-            defaultValue={today}
+            value={rotatedOn}
+            onChange={(e) => setRotatedOn(e.target.value)}
             max={today}
             required
           />
